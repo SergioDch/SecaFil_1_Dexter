@@ -1310,7 +1310,12 @@
   // ---------- Sonido de alarmas (mismos tiempos que el firmware) ----------
   // Cambiar estos valores modifica el sonido de la web; el firmware usa las
   // constantes ALARMA_* de SecaFil_6.cpp y deben quedar iguales.
-  var ALARMA_SONIDO = {frecuenciaHz:1250, pitidos:3, pitidoOnMs:450, periodoMs:700, repeticionMs:10000, volumen:0.9};
+  var ALARMA_SONIDO = {frecuenciaHz:1250, pitidos:3, pitidoOnMs:450, periodoMs:700, repeticionMs:10000, volumen:1.0};
+  // Fin de secado: pitidos un poco mas rapidos (firmware: ALARMA_FIN_PITIDO_ON_MS / ALARMA_FIN_PITIDO_PERIODO_MS)
+  var ALARMA_FIN_TIEMPOS = {pitidoOnMs:350, periodoMs:520};
+  function tiemposPitido(){
+    return ultimo.pantallaAlarma === 'FIN' ? ALARMA_FIN_TIEMPOS : {pitidoOnMs:ALARMA_SONIDO.pitidoOnMs, periodoMs:ALARMA_SONIDO.periodoMs};
+  }
   // Los pitidos se programan por adelantado en el reloj de audio del navegador:
   // siguen sonando aunque la pestana quede en segundo plano y el navegador frene los temporizadores.
   var HORIZONTE_AUDIO_S = 60;
@@ -1337,11 +1342,12 @@
   function programarRafagas(){
     var g = audioGan.gain, ahora = audioCtx.currentTime;
     if(proximaRafagaCtx < ahora) proximaRafagaCtx = ahora + 0.05;
+    var tp = tiemposPitido();
     while(proximaRafagaCtx < ahora + HORIZONTE_AUDIO_S){
       for(var i = 0; i < ALARMA_SONIDO.pitidos; i++){
-        var t0 = proximaRafagaCtx + i * ALARMA_SONIDO.periodoMs / 1000;
+        var t0 = proximaRafagaCtx + i * tp.periodoMs / 1000;
         g.setValueAtTime(ALARMA_SONIDO.volumen, t0);
-        g.setValueAtTime(0, t0 + ALARMA_SONIDO.pitidoOnMs / 1000);
+        g.setValueAtTime(0, t0 + tp.pitidoOnMs / 1000);
       }
       proximaRafagaCtx += ALARMA_SONIDO.repeticionMs / 1000;
     }
@@ -1360,10 +1366,10 @@
   function vibrarRafaga(){
     if(!navigator.vibrate || Date.now() - ultimaVibracion < ALARMA_SONIDO.repeticionMs) return;
     ultimaVibracion = Date.now();
-    var patron = [];
+    var patron = [], tp = tiemposPitido();
     for(var i = 0; i < ALARMA_SONIDO.pitidos; i++){
-      patron.push(ALARMA_SONIDO.pitidoOnMs);
-      if(i < ALARMA_SONIDO.pitidos - 1) patron.push(ALARMA_SONIDO.periodoMs - ALARMA_SONIDO.pitidoOnMs);
+      patron.push(tp.pitidoOnMs);
+      if(i < ALARMA_SONIDO.pitidos - 1) patron.push(tp.periodoMs - tp.pitidoOnMs);
     }
     try { navigator.vibrate(patron); } catch(e){}
   }
